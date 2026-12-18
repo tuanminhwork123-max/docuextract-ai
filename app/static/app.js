@@ -19,6 +19,17 @@
     VND: 0.00004,
   };
 
+  const ICONS = {
+    checkCircleSm:
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>',
+    alertTriangleSm:
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
+    checkCircleMd:
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>',
+    alertTriangleMd:
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>',
+  };
+
   const el = {
     statusBanner: document.getElementById("status-banner"),
     fileInput: document.getElementById("file-input"),
@@ -32,8 +43,12 @@
 
     kpiTotalDocs: document.getElementById("kpi-total-docs"),
     kpiLineItems: document.getElementById("kpi-line-items"),
+    kpiCurrencies: document.getElementById("kpi-currencies"),
     kpiVerified: document.getElementById("kpi-verified"),
     kpiVerifiedRate: document.getElementById("kpi-verified-rate"),
+    kpiVerifiedBar: document.getElementById("kpi-verified-bar"),
+    kpiBarVerified: document.getElementById("kpi-bar-verified"),
+    kpiBarFlagged: document.getElementById("kpi-bar-flagged"),
     kpiDiscrepancies: document.getElementById("kpi-discrepancies"),
     kpiDeltaSummary: document.getElementById("kpi-delta-summary"),
     kpiTotalValue: document.getElementById("kpi-total-value"),
@@ -43,11 +58,13 @@
     countDiscrepancy: document.getElementById("count-discrepancy"),
     tableBody: document.getElementById("invoice-table-body"),
 
+    inspectorAccentBar: document.getElementById("inspector-accent-bar"),
     detailVendor: document.getElementById("detail-vendor"),
     detailInvoiceNo: document.getElementById("detail-invoice-no"),
     detailFilename: document.getElementById("detail-filename"),
     detailStatusBadge: document.getElementById("detail-status-badge"),
-    detailConfidenceBadge: document.getElementById("detail-confidence-badge"),
+    detailConfidenceValue: document.getElementById("detail-confidence-value"),
+    detailConfidenceBar: document.getElementById("detail-confidence-bar"),
     detailCustomer: document.getElementById("detail-customer"),
     detailIssueDate: document.getElementById("detail-issue-date"),
     detailDueDate: document.getElementById("detail-due-date"),
@@ -96,14 +113,34 @@
     return div.innerHTML;
   }
 
+  function setButtonBusy(button, busy) {
+    if (!button) return;
+    button.disabled = busy;
+    if (busy) {
+      button.setAttribute("aria-busy", "true");
+    } else {
+      button.removeAttribute("aria-busy");
+    }
+  }
+
   function showStatus(message, type = "success") {
-    el.statusBanner.textContent = message;
+    const icon = type === "error" ? ICONS.alertTriangleSm : ICONS.checkCircleSm;
+    el.statusBanner.innerHTML = `${icon}<span>${escapeHtml(message)}</span>`;
     el.statusBanner.className = `status-banner ${type}`;
     el.statusBanner.classList.remove("hidden");
     clearTimeout(showStatus._timer);
     showStatus._timer = setTimeout(() => {
       el.statusBanner.classList.add("hidden");
     }, 5500);
+  }
+
+  function setFilterTab(filterValue) {
+    state.filter = filterValue;
+    document.querySelectorAll(".filter-pill").forEach((btn) => {
+      const isSelected = btn.dataset.filter === filterValue;
+      btn.classList.toggle("active", isSelected);
+      btn.setAttribute("aria-selected", isSelected ? "true" : "false");
+    });
   }
 
   function updateKpis() {
@@ -120,18 +157,39 @@
       0
     );
 
+    const currencies = Array.from(
+      new Set(state.records.map((r) => (r.currency || "USD").toUpperCase()))
+    );
+
     el.kpiTotalDocs.textContent = `${totalDocs}`;
-    el.kpiLineItems.textContent = `${lineItemsCount} structured line items extracted`;
+    el.kpiLineItems.textContent = `${lineItemsCount} line items extracted`;
+    el.kpiCurrencies.innerHTML = currencies
+      .map((code) => `<span class="currency-chip">${escapeHtml(code)}</span>`)
+      .join("");
+
     el.kpiVerified.textContent = `${verified}`;
-    const rate = totalDocs ? Math.round((verified / totalDocs) * 100) : 0;
-    el.kpiVerifiedRate.textContent = `${rate}% clean arithmetic pass rate`;
+    const verifiedPct = totalDocs ? Math.round((verified / totalDocs) * 100) : 0;
+    const flaggedPct = totalDocs ? 100 - verifiedPct : 0;
+    el.kpiVerifiedRate.textContent = `${verifiedPct}% pass`;
+    el.kpiBarVerified.style.width = `${verifiedPct}%`;
+    el.kpiBarFlagged.style.width = `${flaggedPct}%`;
+    el.kpiVerifiedBar.setAttribute(
+      "aria-label",
+      `${verified} of ${totalDocs} invoices math verified (${verifiedPct}%)`
+    );
+
     el.kpiDiscrepancies.textContent = `${discrepancies}`;
     if (discrepancies > 0) {
       const sign = totalVarianceUsd >= 0 ? "+" : "-";
-      el.kpiDeltaSummary.textContent = `${sign}${formatMoney(Math.abs(totalVarianceUsd), "USD")} net variance detected`;
+      el.kpiDeltaSummary.className = "variance-callout mono has-variance";
+      el.kpiDeltaSummary.innerHTML = `${ICONS.alertTriangleSm}<span>${escapeHtml(
+        `${sign}${formatMoney(Math.abs(totalVarianceUsd), "USD")} net variance`
+      )}</span>`;
     } else {
-      el.kpiDeltaSummary.textContent = "All batch totals reconciled";
+      el.kpiDeltaSummary.className = "variance-callout mono all-clear";
+      el.kpiDeltaSummary.innerHTML = `${ICONS.checkCircleSm}<span>All totals reconciled</span>`;
     }
+
     el.kpiTotalValue.textContent = formatMoney(totalUsd, "USD");
 
     el.countAll.textContent = `${totalDocs}`;
@@ -149,6 +207,16 @@
     return state.records;
   }
 
+  function selectInvoice(recordId, preserveFocus = false) {
+    state.selectedId = recordId;
+    renderTable();
+    renderInspector();
+    if (preserveFocus) {
+      const activeRow = el.tableBody.querySelector(`tr[data-id="${CSS.escape(recordId)}"]`);
+      if (activeRow) activeRow.focus();
+    }
+  }
+
   function renderTable() {
     const rows = getFilteredRecords();
     if (!rows.length) {
@@ -160,22 +228,38 @@
     el.tableBody.innerHTML = rows
       .map((rec) => {
         const isSelected = rec.id === state.selectedId;
-        const statusBadge = rec.audit.math_verified
-          ? '<span class="badge badge-verified">✓ Verified</span>'
-          : `<span class="badge badge-discrepancy">! ${escapeHtml(formatSignedDelta(rec.audit.delta, rec.currency))}</span>`;
+        const isVerified = Boolean(rec.audit.math_verified);
+        const rowClasses = [
+          isSelected ? "selected" : "",
+          isVerified ? "row-verified" : "row-discrepancy",
+        ]
+          .filter(Boolean)
+          .join(" ");
+
+        const statusBadge = isVerified
+          ? `<span class="badge badge-verified">${ICONS.checkCircleSm}<span>Verified</span></span>`
+          : `<span class="badge badge-discrepancy">${ICONS.alertTriangleSm}<span class="mono">${escapeHtml(
+              formatSignedDelta(rec.audit.delta, rec.currency)
+            )}</span></span>`;
 
         return `
-          <tr data-id="${escapeHtml(rec.id)}" class="${isSelected ? "selected" : ""}">
+          <tr data-id="${escapeHtml(rec.id)}" class="${rowClasses}" tabindex="0" aria-selected="${
+            isSelected ? "true" : "false"
+          }">
             <td>
               <div class="inv-primary mono">${escapeHtml(rec.invoice_number)}</div>
               <div class="inv-sub">${escapeHtml(rec.filename)}</div>
             </td>
             <td>
               <div class="inv-primary">${escapeHtml(rec.vendor_name)}</div>
-              <div class="inv-sub">${rec.line_items.length} line items · ${escapeHtml(rec.currency)}</div>
+              <div class="inv-sub">${rec.line_items.length} line item${
+                rec.line_items.length === 1 ? "" : "s"
+              } · ${escapeHtml(rec.currency)}</div>
             </td>
             <td class="mono nowrap">${escapeHtml(rec.issue_date)}</td>
-            <td class="num mono"><strong>${escapeHtml(formatMoney(rec.total, rec.currency))}</strong></td>
+            <td class="num mono"><strong>${escapeHtml(
+              formatMoney(rec.total, rec.currency)
+            )}</strong></td>
             <td class="center">${statusBadge}</td>
           </tr>
         `;
@@ -183,10 +267,15 @@
       .join("");
 
     el.tableBody.querySelectorAll("tr[data-id]").forEach((row) => {
+      const id = row.getAttribute("data-id");
       row.addEventListener("click", () => {
-        state.selectedId = row.getAttribute("data-id");
-        renderTable();
-        renderInspector();
+        selectInvoice(id, false);
+      });
+      row.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          selectInvoice(id, true);
+        }
       });
     });
   }
@@ -196,31 +285,39 @@
     if (!rec) return;
     state.selectedId = rec.id;
 
+    const isVerified = Boolean(rec.audit.math_verified);
+    el.inspectorAccentBar.className = `inspector-accent-bar ${
+      isVerified ? "verified" : "discrepancy"
+    }`;
+
     el.detailVendor.textContent = rec.vendor_name;
     el.detailInvoiceNo.textContent = rec.invoice_number;
     el.detailFilename.textContent = rec.filename;
 
-    if (rec.audit.math_verified) {
+    if (isVerified) {
       el.detailStatusBadge.className = "badge badge-verified";
-      el.detailStatusBadge.textContent = "✓ Math Verified";
+      el.detailStatusBadge.innerHTML = `${ICONS.checkCircleSm}<span>Math Verified</span>`;
     } else {
       el.detailStatusBadge.className = "badge badge-discrepancy";
-      el.detailStatusBadge.textContent = "! Discrepancy Flagged";
+      el.detailStatusBadge.innerHTML = `${ICONS.alertTriangleSm}<span>Discrepancy Flagged</span>`;
     }
 
-    el.detailConfidenceBadge.textContent = `Confidence ${Math.round(rec.confidence * 100)}%`;
+    const confidencePct = Math.max(0, Math.min(100, Math.round((Number(rec.confidence) || 0) * 100)));
+    el.detailConfidenceValue.textContent = `${confidencePct}%`;
+    el.detailConfidenceBar.style.width = `${confidencePct}%`;
+
     el.detailCustomer.textContent = rec.customer_name;
     el.detailIssueDate.textContent = rec.issue_date;
     el.detailDueDate.textContent = rec.due_date;
     el.detailCurrencyEngine.textContent = `${rec.currency} · ${rec.engine}`;
 
-    // Audit panel
-    el.auditBox.className = `audit-box ${rec.audit.math_verified ? "verified" : "discrepancy"}`;
-    el.auditIcon.textContent = rec.audit.math_verified ? "✓" : "!";
-    el.auditTitle.textContent = rec.audit.math_verified
+    // 3-Step Arithmetic Reconciliation Card
+    el.auditBox.className = `audit-box ${isVerified ? "verified" : "discrepancy"}`;
+    el.auditIcon.innerHTML = isVerified ? ICONS.checkCircleMd : ICONS.alertTriangleMd;
+    el.auditTitle.textContent = isVerified
       ? "Arithmetic Reconciliation Passed"
       : "Overcharge / Arithmetic Discrepancy Detected";
-    el.auditSubtitle.textContent = rec.audit.math_verified
+    el.auditSubtitle.textContent = isVerified
       ? "All line items, subtotal, tax, and printed total match within ±0.02 tolerance."
       : "Automated audit flagged a mismatch between computed totals and printed invoice amount.";
     el.auditDeltaPill.textContent = formatSignedDelta(rec.audit.delta, rec.currency);
@@ -230,11 +327,13 @@
     el.auditPrintedTotal.textContent = formatMoney(rec.total, rec.currency);
 
     el.auditWarnings.innerHTML = (rec.audit.warnings || [])
-      .map((w) => `<li>${escapeHtml(w)}</li>`)
+      .map((w) => `<li>${ICONS.alertTriangleSm}<span>${escapeHtml(w)}</span></li>`)
       .join("");
 
     // Line items
-    el.detailLineCount.textContent = `${rec.line_items.length} item${rec.line_items.length === 1 ? "" : "s"}`;
+    el.detailLineCount.textContent = `${rec.line_items.length} item${
+      rec.line_items.length === 1 ? "" : "s"
+    }`;
     el.detailLineItems.innerHTML = rec.line_items
       .map(
         (item) => `
@@ -242,7 +341,9 @@
             <td>${escapeHtml(item.description)}</td>
             <td class="num mono">${Number(item.quantity).toLocaleString("en-US")}</td>
             <td class="num mono">${escapeHtml(formatMoney(item.unit_price, rec.currency))}</td>
-            <td class="num mono"><strong>${escapeHtml(formatMoney(item.amount, rec.currency))}</strong></td>
+            <td class="num mono"><strong>${escapeHtml(
+              formatMoney(item.amount, rec.currency)
+            )}</strong></td>
           </tr>
         `
       )
@@ -260,10 +361,17 @@
   }
 
   async function loadSamples() {
+    setButtonBusy(el.btnResetDemo, true);
     try {
       const res = await fetch("/api/samples");
-      if (!res.ok) throw new Error(`Failed to load samples (${res.status})`);
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errMsg =
+          typeof data.detail === "string"
+            ? data.detail
+            : `Failed to load samples (${res.status})`;
+        throw new Error(errMsg);
+      }
       state.records = data.records || [];
       // Default-select the flagged discrepancy invoice so audit capabilities are immediately visible
       const flagged = state.records.find((r) => !r.audit.math_verified);
@@ -271,6 +379,8 @@
       renderAll();
     } catch (err) {
       showStatus(err.message || "Could not load sample invoices.", "error");
+    } finally {
+      setButtonBusy(el.btnResetDemo, false);
     }
   }
 
@@ -280,6 +390,7 @@
     Array.from(fileList).forEach((f) => formData.append("files", f));
     formData.append("prefer_llm", el.preferLlm.checked ? "true" : "false");
 
+    setButtonBusy(el.btnUpload, true);
     try {
       showStatus(`Extracting ${fileList.length} document(s)…`, "success");
       const res = await fetch("/api/extract", { method: "POST", body: formData });
@@ -292,7 +403,7 @@
         throw new Error(errMsg);
       }
       const incoming = payload.records || [];
-      // Replace existing records with same id or prepend new ones
+      // Replace existing records with same id or append new ones
       const existingById = new Map(state.records.map((r) => [r.id, r]));
       incoming.forEach((rec) => existingById.set(rec.id, rec));
       state.records = Array.from(existingById.values());
@@ -307,15 +418,17 @@
     } catch (err) {
       showStatus(err.message || "Upload failed.", "error");
     } finally {
+      setButtonBusy(el.btnUpload, false);
       el.fileInput.value = "";
     }
   }
 
-  async function triggerExport(endpoint, filename) {
+  async function triggerExport(endpoint, filename, button) {
     if (!state.records.length) {
       showStatus("No records available to export.", "error");
       return;
     }
+    setButtonBusy(button, true);
     try {
       const res = await fetch(endpoint, {
         method: "POST",
@@ -323,8 +436,12 @@
         body: JSON.stringify({ records: state.records }),
       });
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.detail || `Export failed (${res.status})`);
+        const payload = await res.json().catch(() => ({}));
+        const errMsg =
+          typeof payload.detail === "string"
+            ? payload.detail
+            : `Export failed (${res.status})`;
+        throw new Error(errMsg);
       }
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
@@ -338,6 +455,8 @@
       showStatus(`Downloaded ${filename} (${state.records.length} records).`, "success");
     } catch (err) {
       showStatus(err.message || "Export failed.", "error");
+    } finally {
+      setButtonBusy(button, false);
     }
   }
 
@@ -346,18 +465,23 @@
       showStatus("No records available to export.", "error");
       return;
     }
-    const blob = new Blob([JSON.stringify({ records: state.records }, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "docuextract_invoices.json";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    showStatus(`Downloaded docuextract_invoices.json (${state.records.length} records).`, "success");
+    setButtonBusy(el.btnExportJson, true);
+    try {
+      const blob = new Blob([JSON.stringify({ records: state.records }, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "docuextract_invoices.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showStatus(`Downloaded docuextract_invoices.json (${state.records.length} records).`, "success");
+    } finally {
+      setButtonBusy(el.btnExportJson, false);
+    }
   }
 
   // Event bindings
@@ -386,29 +510,38 @@
   });
   el.dropzone.addEventListener("drop", (e) => handleFiles(e.dataTransfer.files));
 
-  el.btnResetDemo.addEventListener("click", () => {
-    state.filter = "all";
-    document.querySelectorAll(".filter-pill").forEach((b) => {
-      b.classList.toggle("active", b.dataset.filter === "all");
-    });
-    loadSamples();
+  el.btnResetDemo.addEventListener("click", async () => {
+    setFilterTab("all");
+    await loadSamples();
     showStatus("Reloaded default 3-invoice demonstration batch.", "success");
   });
 
   el.btnExportXlsx.addEventListener("click", () =>
-    triggerExport("/api/export/xlsx", "docuextract_invoices.xlsx")
+    triggerExport("/api/export/xlsx", "docuextract_invoices.xlsx", el.btnExportXlsx)
   );
   el.btnExportCsv.addEventListener("click", () =>
-    triggerExport("/api/export/csv", "docuextract_invoices.csv")
+    triggerExport("/api/export/csv", "docuextract_invoices.csv", el.btnExportCsv)
   );
   el.btnExportJson.addEventListener("click", exportJson);
 
-  document.querySelectorAll(".filter-pill").forEach((btn) => {
+  const filterTabs = Array.from(document.querySelectorAll(".filter-pill"));
+  filterTabs.forEach((btn, idx) => {
     btn.addEventListener("click", () => {
-      state.filter = btn.dataset.filter;
-      document.querySelectorAll(".filter-pill").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
+      setFilterTab(btn.dataset.filter);
       renderTable();
+    });
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        const nextIdx =
+          e.key === "ArrowRight"
+            ? (idx + 1) % filterTabs.length
+            : (idx - 1 + filterTabs.length) % filterTabs.length;
+        const nextTab = filterTabs[nextIdx];
+        setFilterTab(nextTab.dataset.filter);
+        nextTab.focus();
+        renderTable();
+      }
     });
   });
 

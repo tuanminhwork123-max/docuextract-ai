@@ -70,7 +70,7 @@ def main() -> None:
             "--no-first-run",
             "--no-default-browser-check",
             "--window-size=1440,920",
-            "--virtual-time-budget=5000",
+            "--virtual-time-budget=6000",
             f"--screenshot={OUTPUT_PNG}",
             f"{BASE_URL}/?demo=1",
         ]
