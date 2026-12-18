@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocuExtract AI — Invoice Extraction &amp; Arithmetic Audit Studio</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <path d="M9 15l2 2 4-4"></path>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title-row">
+          <h1>DocuExtract AI</h1>
+          <span class="studio-pill">Accounting Audit Studio</span>
+        </div>
+        <p class="brand-subtitle">Batch PDF Invoice Extraction · Automated Math Verification · Formula-Safe Export</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <input type="file" id="file-input" accept=".pdf,.txt" multiple hidden />
+      <button id="btn-reset-demo" class="btn btn-ghost" type="button" title="Reload the 3 sample invoices">
+        Reset Samples
+      </button>
+      <div class="action-divider"></div>
+      <button id="btn-export-json" class="btn btn-outline" type="button">Export .json</button>
+      <button id="btn-export-csv" class="btn btn-outline" type="button">Export .csv</button>
+      <button id="btn-export-xlsx" class="btn btn-outline-accent" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="7 10 12 15 17 10"></polyline>
+          <line x1="12" y1="15" x2="12" y2="3"></line>
+        </svg>
+        Export .xlsx
+      </button>
+      <button id="btn-upload" class="btn btn-primary" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        Upload PDFs
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="status-banner" class="status-banner hidden" role="status"></div>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid" aria-label="Batch Summary Metrics">
+      <article class="kpi-card">
+        <div class="kpi-label">Documents Processed</div>
+        <div class="kpi-value mono" id="kpi-total-docs">—</div>
+        <div class="kpi-meta" id="kpi-line-items">Loading batch…</div>
+      </article>
+
+      <article class="kpi-card kpi-card-verified">
+        <div class="kpi-label">Math Verified</div>
+        <div class="kpi-value mono text-verified" id="kpi-verified">—</div>
+        <div class="kpi-meta" id="kpi-verified-rate">Zero arithmetic variance</div>
+      </article>
+
+      <article class="kpi-card kpi-card-discrepancy">
+        <div class="kpi-label">Discrepancies Flagged</div>
+        <div class="kpi-value mono text-discrepancy" id="kpi-discrepancies">—</div>
+        <div class="kpi-meta" id="kpi-delta-summary">Automated audit checks</div>
+      </article>
+
+      <article class="kpi-card">
+        <div class="kpi-label">Total Batch Value (USD Eq.)</div>
+        <div class="kpi-value mono" id="kpi-total-value">—</div>
+        <div class="kpi-meta">FX-normalized multi-currency volume</div>
+      </article>
+    </section>
+
+    <!-- Main Split Workspace -->
+    <section class="workspace-grid">
+      <!-- Left: Batch Queue + Upload Dropzone -->
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Invoice Batch Queue</h2>
+            <p class="panel-desc">Select an invoice to inspect structured line items and arithmetic reconciliation.</p>
+          </div>
+          <div class="filter-group" role="tablist" aria-label="Filter invoices">
+            <button class="filter-pill active" data-filter="all" type="button">All <span id="count-all">0</span></button>
+            <button class="filter-pill" data-filter="verified" type="button">Verified <span id="count-verified">0</span></button>
+            <button class="filter-pill" data-filter="discrepancy" type="button">Flagged <span id="count-discrepancy">0</span></button>
+          </div>
+        </div>
+
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop PDF or TXT invoices here or click to upload">
+          <div class="dropzone-left">
+            <span class="dropzone-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="12" y1="18" x2="12" y2="12"></line>
+                <line x1="9" y1="15" x2="15" y2="15"></line>
+              </svg>
+            </span>
+            <div>
+              <strong>Drop PDF / TXT invoices here</strong> or click to browse
+              <span class="dropzone-hint">Up to 10 MB per file · Appends to current audit batch</span>
+            </div>
+          </div>
+          <label class="llm-toggle" onclick="event.stopPropagation()">
+            <input type="checkbox" id="prefer-llm" />
+            <span>Gemini 2.5 Flash (optional)</span>
+          </label>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Invoice / File</th>
+                <th>Vendor</th>
+                <th>Issued</th>
+                <th class="num">Total</th>
+                <th class="center">Audit Status</th>
+              </tr>
+            </thead>
+            <tbody id="invoice-table-body">
+              <tr><td colspan="5" class="empty-cell">Loading sample invoices…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel-footer">
+          <span class="engine-note">
+            <span class="dot-live"></span>
+            Deterministic Hybrid + Accounting Audit (Gemini Fallback Ready)
+          </span>
+          <span class="security-note">Formula-Injection Guard Active</span>
+        </div>
+      </div>
+
+      <!-- Right: Selected Invoice Inspector & Audit Panel -->
+      <div class="panel inspector-panel" id="inspector-panel">
+        <div class="inspector-header">
+          <div>
+            <div class="inspector-kicker">Selected Document Inspector</div>
+            <h2 id="detail-vendor">—</h2>
+            <div class="inspector-sub">
+              <span class="mono" id="detail-invoice-no">—</span>
+              <span class="sep">·</span>
+              <span id="detail-filename">—</span>
+            </div>
+          </div>
+          <div class="inspector-badges">
+            <span id="detail-status-badge" class="badge">—</span>
+            <span id="detail-confidence-badge" class="badge badge-neutral mono">—</span>
+          </div>
+        </div>
+
+        <div class="meta-strip">
+          <div class="meta-item">
+            <span class="meta-label">Bill To</span>
+            <span class="meta-val" id="detail-customer">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Issue Date</span>
+            <span class="meta-val mono" id="detail-issue-date">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Due Date</span>
+            <span class="meta-val mono" id="detail-due-date">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Currency / Engine</span>
+            <span class="meta-val mono" id="detail-currency-engine">—</span>
+          </div>
+        </div>
+
+        <!-- Audit Verification Panel -->
+        <div id="audit-box" class="audit-box">
+          <div class="audit-box-header">
+            <div class="audit-title-wrap">
+              <span id="audit-icon" class="audit-icon"></span>
+              <div>
+                <div class="audit-title" id="audit-title">Arithmetic Verification</div>
+                <div class="audit-subtitle" id="audit-subtitle">Comparing line-item sum + tax against printed invoice total</div>
+              </div>
+            </div>
+            <div class="audit-delta-pill mono" id="audit-delta-pill">Δ 0.00</div>
+          </div>
+
+          <div class="audit-metrics">
+            <div class="audit-metric">
+              <span>Line Items Sum</span>
+              <strong class="mono" id="audit-lines-sum">—</strong>
+            </div>
+            <div class="audit-metric">
+              <span>Expected Total (Sub + Tax)</span>
+              <strong class="mono" id="audit-expected-total">—</strong>
+            </div>
+            <div class="audit-metric">
+              <span>Printed Total</span>
+              <strong class="mono" id="audit-printed-total">—</strong>
+            </div>
+          </div>
+
+          <ul id="audit-warnings" class="audit-warnings"></ul>
+        </div>
+
+        <!-- Line Items Table -->
+        <div class="section-label-row">
+          <h3>Extracted Line Items</h3>
+          <span class="mono muted-small" id="detail-line-count">0 items</span>
+        </div>
+
+        <div class="table-wrap line-items-wrap">
+          <table class="data-table compact">
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th class="num">Qty</th>
+                <th class="num">Unit Price</th>
+                <th class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="detail-line-items"></tbody>
+          </table>
+        </div>
+
+        <!-- Financial Summary -->
+        <div class="totals-bar">
+          <div class="totals-row">
+            <span>Subtotal</span>
+            <span class="mono" id="detail-subtotal">—</span>
+          </div>
+          <div class="totals-row">
+            <span>Tax / VAT</span>
+            <span class="mono" id="detail-tax">—</span>
+          </div>
+          <div class="totals-row totals-grand">
+            <span>Printed Invoice Total</span>
+            <span class="mono" id="detail-total">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
