@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from typing import Union
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,6 +16,8 @@ from app.exporter import export_invoices_csv, export_invoices_xlsx
 from app.extractor import MAX_FILE_SIZE_BYTES, build_batch_response, extract_invoice
 from app.models import BatchExtractionResponse, ExportPayload, InvoiceRecord
 from scripts.generate_samples import SAMPLE_SPECS, SAMPLES_DIR, generate_all_samples
+
+load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"

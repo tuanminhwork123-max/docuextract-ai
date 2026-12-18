@@ -181,28 +181,21 @@ def _extract_line_items(text: str) -> list[LineItem]:
         flags=re.IGNORECASE,
     )
 
-    skip_prefixes = (
-        "subtotal",
-        "tax",
-        "sales tax",
-        "vat",
-        "total",
-        "amount due",
-        "balance due",
-        "description",
-        "invoice",
-        "bill to",
-        "vendor",
-        "issue date",
-        "due date",
-        "currency",
-        "payment terms",
-        "tax id",
+    metadata_line_re = re.compile(
+        r"^(?:subtotal|sub-?total|sales\s+tax|tax|vat|gst|total\s+due|grand\s+total|"
+        r"amount\s+due|balance\s+due|total|invoice(?:\s+(?:number|no\.?|#|date))?|"
+        r"receipt(?:\s+(?:number|no\.?|#))?|bill\s+to|billed\s+to|vendor|from|"
+        r"supplier|issued\s+by|customer|client|issue\s+date|due\s+date|payment\s+due|"
+        r"currency|payment\s+terms|tax\s+id)(?:\s*\([^)]*\))?\s*[:\-]",
+        flags=re.IGNORECASE,
+    )
+    table_header_re = re.compile(
+        r"^description\b.*\b(?:qty|quantity)\b.*\b(?:amount|total|price)\b",
+        flags=re.IGNORECASE,
     )
 
     for line in lines:
-        lower = line.lower()
-        if any(lower.startswith(prefix) for prefix in skip_prefixes):
+        if metadata_line_re.match(line) or table_header_re.match(line):
             continue
         match = row_pattern.match(line)
         if match:
@@ -331,6 +324,7 @@ def _stable_record_id(filename: str, invoice_number: str) -> str:
 def parse_invoice_deterministic(text: str, filename: str) -> InvoiceRecord:
     """Deterministically parse commercial invoice text and run arithmetic verification."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
+    text = "\n".join(lines)
     currency = _detect_currency(text)
 
     vendor_name = _extract_field(
@@ -601,7 +595,7 @@ async def extract_invoice(
         text = extract_text_from_pdf(file_bytes)
     else:
         try:
-            text = file_bytes.decode("utf-8").strip()
+            text = file_bytes.decode("utf-8-sig").strip()
         except UnicodeDecodeError as exc:
             raise ValueError("Text file is not valid UTF-8.") from exc
         if not text:

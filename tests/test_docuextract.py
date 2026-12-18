@@ -432,6 +432,34 @@ def test_oversized_upload_returns_400(client: TestClient) -> None:
 
 
 @pytest.mark.anyio
+async def test_indented_summary_bom_and_keyword_prefixed_line_items() -> None:
+    raw_txt = (
+        "\ufeff  Vendor: Summit Tax & Audit LLP\n"
+        "  Bill To: BrightPath Analytics LLC\n"
+        "  Invoice Number: STA-2026-88\n"
+        "  Issue Date: 2026-12-12\n"
+        "  Due Date: 2027-01-11\n"
+        "  Currency: USD\n"
+        "  Description Qty Unit Price Amount\n"
+        "  Tax Advisory & Filing Services 4 $250.00 $1,000.00\n"
+        "  Total Security Monitoring Plan 2 $120.00 $240.00\n"
+        "    Subtotal: $1,240.00\n"
+        "    Tax (10%): $124.00\n"
+        "    Total Due: $1,364.00\n"
+    ).encode("utf-8")
+
+    rec = await extract_invoice(raw_txt, "summit_tax.txt")
+    assert rec.vendor_name == "Summit Tax & Audit LLP"
+    assert len(rec.line_items) == 2
+    assert rec.line_items[0].description == "Tax Advisory & Filing Services"
+    assert rec.line_items[1].description == "Total Security Monitoring Plan"
+    assert rec.subtotal == 1240.0
+    assert rec.tax == 124.0
+    assert rec.total == 1364.0
+    assert rec.audit.math_verified is True
+
+
+@pytest.mark.anyio
 async def test_plain_text_invoice_extraction_and_csv_helper() -> None:
     raw_txt = (
         "Vendor: Horizon Legal Partners\n"
