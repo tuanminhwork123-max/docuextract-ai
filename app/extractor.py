@@ -329,10 +329,10 @@ def parse_invoice_deterministic(text: str, filename: str) -> InvoiceRecord:
 
     vendor_name = _extract_field(
         [
-            r"^Vendor\s*[:\-]\s*(.+)$",
-            r"^From\s*[:\-]\s*(.+)$",
-            r"^Supplier\s*[:\-]\s*(.+)$",
-            r"^Issued\s+By\s*[:\-]\s*(.+)$",
+            r"^Vendor\s*(?::|-\s)\s*(.+)$",
+            r"^From\s*(?::|-\s)\s*(.+)$",
+            r"^Supplier\s*(?::|-\s)\s*(.+)$",
+            r"^Issued\s+By\s*(?::|-\s)\s*(.+)$",
         ],
         text,
         default=lines[0] if lines else "Unknown Vendor",
@@ -340,10 +340,10 @@ def parse_invoice_deterministic(text: str, filename: str) -> InvoiceRecord:
 
     customer_name = _extract_field(
         [
-            r"^Bill\s+To\s*[:\-]\s*(.+)$",
-            r"^Customer\s*[:\-]\s*(.+)$",
-            r"^Billed\s+To\s*[:\-]\s*(.+)$",
-            r"^Client\s*[:\-]\s*(.+)$",
+            r"^Bill\s+To\s*(?::|-\s)\s*(.+)$",
+            r"^Customer\s*(?::|-\s)\s*(.+)$",
+            r"^Billed\s+To\s*(?::|-\s)\s*(.+)$",
+            r"^Client\s*(?::|-\s)\s*(.+)$",
         ],
         text,
         default="Unknown Customer",
@@ -351,8 +351,8 @@ def parse_invoice_deterministic(text: str, filename: str) -> InvoiceRecord:
 
     invoice_number = _extract_field(
         [
-            r"Invoice\s*(?:Number|No\.?|#)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-_/]+)",
-            r"Receipt\s*(?:Number|No\.?|#)\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-_/]+)",
+            r"Invoice\s*(?:Number|No\.?|#)\s*(?::|-\s)?\s*([A-Z0-9][A-Z0-9\-_/]+)",
+            r"Receipt\s*(?:Number|No\.?|#)\s*(?::|-\s)?\s*([A-Z0-9][A-Z0-9\-_/]+)",
         ],
         text,
         default="UNKNOWN",
@@ -360,17 +360,17 @@ def parse_invoice_deterministic(text: str, filename: str) -> InvoiceRecord:
 
     raw_issue = _extract_field(
         [
-            r"Issue\s+Date\s*[:\-]\s*([A-Za-z0-9,/\-\s]+?)(?:\s{2,}|$)",
-            r"Invoice\s+Date\s*[:\-]\s*([A-Za-z0-9,/\-\s]+?)(?:\s{2,}|$)",
-            r"^Date\s*[:\-]\s*([A-Za-z0-9,/\-\s]+?)(?:\s{2,}|$)",
+            r"Issue\s+Date\s*(?::|-\s)\s*([A-Za-z0-9,/\-\s]+?)(?:\s{2,}|$)",
+            r"Invoice\s+Date\s*(?::|-\s)\s*([A-Za-z0-9,/\-\s]+?)(?:\s{2,}|$)",
+            r"^Date\s*(?::|-\s)\s*([A-Za-z0-9,/\-\s]+?)(?:\s{2,}|$)",
         ],
         text,
         default="",
     )
     raw_due = _extract_field(
         [
-            r"Due\s+Date\s*[:\-]\s*([A-Za-z0-9,/\-\s]+?)(?:\s{2,}|$)",
-            r"Payment\s+Due\s*[:\-]\s*([A-Za-z0-9,/\-\s]+?)(?:\s{2,}|$)",
+            r"Due\s+Date\s*(?::|-\s)\s*([A-Za-z0-9,/\-\s]+?)(?:\s{2,}|$)",
+            r"Payment\s+Due\s*(?::|-\s)\s*([A-Za-z0-9,/\-\s]+?)(?:\s{2,}|$)",
         ],
         text,
         default="",
@@ -383,26 +383,26 @@ def parse_invoice_deterministic(text: str, filename: str) -> InvoiceRecord:
 
     subtotal = _extract_amount_field(
         [
-            r"^Subtotal\s*[:\-]\s*{MONEY}",
-            r"Sub-?total\s*[:\-]\s*{MONEY}",
+            r"^Subtotal\s*(?::|-\s)\s*{MONEY}",
+            r"Sub-?total\s*(?::|-\s)\s*{MONEY}",
         ],
         text,
     )
     tax = _extract_amount_field(
         [
-            r"^(?:Sales\s+)?Tax(?:\s*\([^)]*\))?\s*[:\-]\s*{MONEY}",
-            r"^VAT(?:\s*\([^)]*\))?\s*[:\-]\s*{MONEY}",
-            r"^GST(?:\s*\([^)]*\))?\s*[:\-]\s*{MONEY}",
+            r"^(?:Sales\s+)?Tax(?:\s*\([^)]*\))?\s*(?::|-\s)\s*{MONEY}",
+            r"^VAT(?:\s*\([^)]*\))?\s*(?::|-\s)\s*{MONEY}",
+            r"^GST(?:\s*\([^)]*\))?\s*(?::|-\s)\s*{MONEY}",
         ],
         text,
     )
     total = _extract_amount_field(
         [
-            r"^Total\s+Due\s*[:\-]\s*{MONEY}",
-            r"^Grand\s+Total\s*[:\-]\s*{MONEY}",
-            r"^Amount\s+Due\s*[:\-]\s*{MONEY}",
-            r"^Balance\s+Due\s*[:\-]\s*{MONEY}",
-            r"^Total\s*[:\-]\s*{MONEY}",
+            r"^Total\s+Due\s*(?::|-\s)\s*{MONEY}",
+            r"^Grand\s+Total\s*(?::|-\s)\s*{MONEY}",
+            r"^Amount\s+Due\s*(?::|-\s)\s*{MONEY}",
+            r"^Balance\s+Due\s*(?::|-\s)\s*{MONEY}",
+            r"^Total\s*(?::|-\s)\s*{MONEY}",
         ],
         text,
     )

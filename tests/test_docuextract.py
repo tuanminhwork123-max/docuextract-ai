@@ -485,6 +485,32 @@ async def test_vnd_whole_numbers_and_hyphenated_keyword_line_items() -> None:
 
 
 @pytest.mark.anyio
+async def test_hyphenated_items_do_not_hijack_vendor_tax_or_total() -> None:
+    raw_txt = (
+        "Atlas Financial Partners LLC\n"
+        "Bill To: BrightPath Analytics LLC\n"
+        "Invoice Number: AFP-2026-44\n"
+        "Issue Date: 2026-12-16\n"
+        "Due Date: 2027-01-15\n"
+        "Currency: USD\n"
+        "Vendor-Managed Cloud Backup 1 $300.00 $300.00\n"
+        "Tax-1099 Filing Services 1 $200.00 $200.00\n"
+        "Total-360 Security Audit 1 $500.00 $500.00\n"
+        "Subtotal: $1,000.00\n"
+        "Tax (8%): $80.00\n"
+        "Total: $1,080.00\n"
+    ).encode("utf-8")
+
+    rec = await extract_invoice(raw_txt, "atlas_hyphenated.txt")
+    assert rec.vendor_name == "Atlas Financial Partners LLC"
+    assert len(rec.line_items) == 3
+    assert rec.subtotal == 1000.0
+    assert rec.tax == 80.0
+    assert rec.total == 1080.0
+    assert rec.audit.math_verified is True
+
+
+@pytest.mark.anyio
 async def test_plain_text_invoice_extraction_and_csv_helper() -> None:
     raw_txt = (
         "Vendor: Horizon Legal Partners\n"
