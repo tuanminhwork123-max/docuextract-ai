@@ -162,7 +162,7 @@
         const isSelected = rec.id === state.selectedId;
         const statusBadge = rec.audit.math_verified
           ? '<span class="badge badge-verified">✓ Verified</span>'
-          : `<span class="badge badge-discrepancy">! ${formatSignedDelta(rec.audit.delta, rec.currency)}</span>`;
+          : `<span class="badge badge-discrepancy">! ${escapeHtml(formatSignedDelta(rec.audit.delta, rec.currency))}</span>`;
 
         return `
           <tr data-id="${escapeHtml(rec.id)}" class="${isSelected ? "selected" : ""}">
@@ -283,9 +283,13 @@
     try {
       showStatus(`Extracting ${fileList.length} document(s)…`, "success");
       const res = await fetch("/api/extract", { method: "POST", body: formData });
-      const payload = await res.json();
+      const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(payload.detail || `Extraction failed (${res.status})`);
+        const errMsg =
+          typeof payload.detail === "string"
+            ? payload.detail
+            : `Extraction failed (${res.status})`;
+        throw new Error(errMsg);
       }
       const incoming = payload.records || [];
       // Replace existing records with same id or prepend new ones
@@ -360,6 +364,7 @@
   el.btnUpload.addEventListener("click", () => el.fileInput.click());
   el.dropzone.addEventListener("click", () => el.fileInput.click());
   el.dropzone.addEventListener("keydown", (e) => {
+    if (e.target !== el.dropzone) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       el.fileInput.click();

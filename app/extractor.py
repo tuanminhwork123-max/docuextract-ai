@@ -82,17 +82,18 @@ def extract_text_from_pdf(file_bytes: bytes) -> str:
 
     try:
         reader = PdfReader(io.BytesIO(file_bytes))
+        if not reader.pages:
+            raise ValueError("PDF contains zero pages.")
+
+        pages_text: list[str] = []
+        for page in reader.pages:
+            extracted = page.extract_text() or ""
+            if extracted.strip():
+                pages_text.append(extracted)
+    except ValueError:
+        raise
     except (PdfReadError, Exception) as exc:
-        raise ValueError(f"Corrupted or unreadable PDF document: {exc}") from exc
-
-    if not reader.pages:
-        raise ValueError("PDF contains zero pages.")
-
-    pages_text: list[str] = []
-    for page in reader.pages:
-        extracted = page.extract_text() or ""
-        if extracted.strip():
-            pages_text.append(extracted)
+        raise ValueError(f"Corrupted, encrypted, or unreadable PDF document: {type(exc).__name__}") from exc
 
     full_text = "\n".join(pages_text).strip()
     if not full_text:
@@ -227,6 +228,8 @@ def build_audit_report(
     tax: float,
     total: float,
     currency: str,
+    subtotal_missing: bool = False,
+    total_missing: bool = False,
 ) -> AuditReport:
     """Verify line-item arithmetic and subtotal + tax == total within 0.02 tolerance."""
     line_items_sum = round(sum(item.amount for item in line_items), 2)
@@ -234,9 +237,14 @@ def build_audit_report(
     delta = round(total - expected_total, 2)
     warnings: list[str] = []
 
+    if subtotal_missing:
+        warnings.append("Printed subtotal could not be extracted; value was inferred from line items.")
+    if total_missing:
+        warnings.append("Printed invoice total could not be extracted; manual total verification required.")
+
     for item in line_items:
         expected_line = round(item.quantity * item.unit_price, 2)
-        if abs(expected_line - item.amount) > 0.02:
+        if round(abs(expected_line - item.amount), 2) > 0.02:
             warnings.append(
                 f"Line item '{item.description}' quantity x unit price ({expected_line:,.2f}) "
                 f"does not match stated amount ({item.amount:,.2f} {currency})."
@@ -244,7 +252,7 @@ def build_audit_report(
 
     lines_match = True
     if line_items:
-        if abs(line_items_sum - subtotal) > 0.02:
+        if round(abs(line_items_sum - subtotal), 2) > 0.02:
             lines_match = False
             line_diff = round(subtotal - line_items_sum, 2)
             warnings.append(
@@ -262,7 +270,14 @@ def build_audit_report(
             f"({expected_total:,.2f} {currency}) by {delta:+,.2f} {currency} ({direction})."
         )
 
-    math_verified = bool(line_items) and lines_match and total_match and not warnings
+    math_verified = (
+        bool(line_items)
+        and lines_match
+        and total_match
+        and not subtotal_missing
+        and not total_missing
+        and not warnings
+    )
     return AuditReport(
         math_verified=math_verified,
         line_items_sum=line_items_sum,
@@ -392,11 +407,14 @@ def parse_invoice_deterministic(text: str, filename: str) -> InvoiceRecord:
             r"^Total\s+Due\s*[:\-]\s*{MONEY}",
             r"^Grand\s+Total\s*[:\-]\s*{MONEY}",
             r"^Amount\s+Due\s*[:\-]\s*{MONEY}",
+            r"^Balance\s+Due\s*[:\-]\s*{MONEY}",
             r"^Total\s*[:\-]\s*{MONEY}",
         ],
         text,
     )
 
+    subtotal_missing = subtotal is None
+    total_missing = total is None
     if subtotal is None:
         subtotal = round(sum(item.amount for item in line_items), 2)
     if tax is None:
@@ -410,6 +428,8 @@ def parse_invoice_deterministic(text: str, filename: str) -> InvoiceRecord:
         tax=tax,
         total=total,
         currency=currency,
+        subtotal_missing=subtotal_missing,
+        total_missing=total_missing,
     )
     confidence = _compute_confidence(
         vendor_name=vendor_name,
@@ -504,7 +524,7 @@ async def _extract_with_gemini(text: str, filename: str, api_key: str) -> Invoic
     async with httpx.AsyncClient(timeout=20.0) as client:
         response = await client.post(
             GEMINI_ENDPOINT,
-            params={"key": api_key},
+            headers={"x-goog-api-key": api_key},
             json=payload,
         )
         response.raise_for_status()
@@ -523,7 +543,8 @@ async def _extract_with_gemini(text: str, filename: str, api_key: str) -> Invoic
         )
         for item in parsed.line_items
     ]
-    currency = parsed.currency.upper().strip() or "USD"
+    raw_currency = parsed.currency.upper().strip()
+    currency = raw_currency if re.fullmatch(r"[A-Z]{3}", raw_currency) else "USD"
     subtotal = round(parsed.subtotal, 2)
     tax = round(parsed.tax, 2)
     total = round(parsed.total, 2)
@@ -590,10 +611,16 @@ async def extract_invoice(
         try:
             return await _extract_with_gemini(text, filename, api_key)
         except (httpx.HTTPError, KeyError, IndexError, ValueError, ValidationError) as exc:
+            status_hint = (
+                f" HTTP {exc.response.status_code}"
+                if isinstance(exc, httpx.HTTPStatusError)
+                else ""
+            )
             logger.warning(
-                "Gemini extraction failed for '%s' (%s); falling back to deterministic-hybrid.",
+                "Gemini extraction failed for '%s' (%s%s); falling back to deterministic-hybrid.",
                 filename,
-                exc,
+                type(exc).__name__,
+                status_hint,
             )
 
     return parse_invoice_deterministic(text, filename)

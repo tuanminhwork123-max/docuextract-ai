@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.exporter import export_invoices_csv, export_invoices_xlsx
-from app.extractor import build_batch_response, extract_invoice
+from app.extractor import MAX_FILE_SIZE_BYTES, build_batch_response, extract_invoice
 from app.models import BatchExtractionResponse, ExportPayload, InvoiceRecord
 from scripts.generate_samples import SAMPLE_SPECS, SAMPLES_DIR, generate_all_samples
 
@@ -100,7 +100,7 @@ async def extract_batch(
 
     for upload in files:
         filename = upload.filename or ""
-        file_bytes = await upload.read()
+        file_bytes = await upload.read(MAX_FILE_SIZE_BYTES + 1)
         try:
             record = await extract_invoice(
                 file_bytes=file_bytes,

@@ -7,6 +7,7 @@ import io
 from typing import Any
 
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
@@ -37,15 +38,18 @@ CONFIDENCE_FORMAT = "0%"
 
 
 def sanitize_cell(val: Any) -> Any:
-    """Prevent spreadsheet CSV/Excel formula injection (DDE / CSV injection).
+    """Prevent spreadsheet CSV/Excel formula injection and strip XML-illegal control characters.
 
-    Prefixes string values starting with ``=``, ``+``, ``-``, or ``@`` (even after
-    leading whitespace) with a single apostrophe ``'``.
+    Removes ASCII control characters rejected by openpyxl (e.g. NUL, form-feed) before
+    checking whether the value starts with ``=``, ``+``, ``-``, or ``@`` (even after
+    leading whitespace), prefixing dangerous cells with a single apostrophe ``'``.
     """
     if isinstance(val, str):
-        stripped = val.lstrip(" \t\r\n")
+        cleaned = ILLEGAL_CHARACTERS_RE.sub("", val)
+        stripped = cleaned.lstrip(" \t\r\n")
         if stripped.startswith(DANGEROUS_FORMULA_PREFIXES):
-            return f"'{val}"
+            return f"'{cleaned}"
+        return cleaned
     return val
 
 

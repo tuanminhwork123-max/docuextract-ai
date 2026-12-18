@@ -3,16 +3,24 @@
 from __future__ import annotations
 
 import io
+import json
+import logging
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 import httpx
 from openpyxl import load_workbook
+from pypdf import PdfReader, PdfWriter
 import pytest
 import respx
 
 from app.exporter import export_invoices_csv, export_invoices_xlsx, sanitize_cell
-from app.extractor import GEMINI_ENDPOINT, extract_invoice
+from app.extractor import (
+    GEMINI_ENDPOINT,
+    MAX_FILE_SIZE_BYTES,
+    build_audit_report,
+    extract_invoice,
+)
 from app.main import app
 from app.models import AuditReport, InvoiceRecord, LineItem
 from scripts.generate_samples import SAMPLES_DIR, generate_all_samples
@@ -223,11 +231,68 @@ def test_formula_injection_sanitized_in_csv_and_xlsx(client: TestClient) -> None
 
 @respx.mock
 def test_gemini_503_gracefully_falls_back_to_deterministic_hybrid(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    secret_key = "test-super-secret-gemini-key-999"
+    monkeypatch.setenv("GEMINI_API_KEY", secret_key)
+    route = respx.post(GEMINI_ENDPOINT).mock(
+        return_value=httpx.Response(503, json={"error": {"message": "Service Unavailable"}})
+    )
+
+    pdf_bytes = (SAMPLES_DIR / "acme_cloud_invoice_2026.pdf").read_bytes()
+    with caplog.at_level(logging.WARNING):
+        res = client.post(
+            "/api/extract",
+            files=[("files", ("acme_cloud_invoice_2026.pdf", pdf_bytes, "application/pdf"))],
+            data={"prefer_llm": "true"},
+        )
+    assert res.status_code == 200
+    assert route.called
+    sent_req = route.calls.last.request
+    assert sent_req.headers.get("x-goog-api-key") == secret_key
+    assert "key=" not in str(sent_req.url)
+    assert secret_key not in caplog.text
+
+    rec = res.json()["records"][0]
+    assert rec["engine"] == "deterministic-hybrid"
+    assert rec["invoice_number"] == "INV-2026-0841"
+    assert rec["audit"]["math_verified"] is True
+
+
+@respx.mock
+def test_gemini_200_success_uses_header_and_sanitizes_currency(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("GEMINI_API_KEY", "test-fake-gemini-key")
-    respx.post(GEMINI_ENDPOINT).mock(
-        return_value=httpx.Response(503, json={"error": {"message": "Service Unavailable"}})
+    secret_key = "test-gemini-live-header-key"
+    monkeypatch.setenv("GEMINI_API_KEY", secret_key)
+    llm_payload = {
+        "vendor_name": "CloudScale AI Corp",
+        "customer_name": "BrightPath Analytics LLC",
+        "invoice_number": "CS-2026-500",
+        "issue_date": "2026-12-10",
+        "due_date": "2027-01-10",
+        "currency": '<img src=x onerror="&#x61;&#x6c;&#x65;&#x72;&#x74;(1)">',
+        "line_items": [
+            {
+                "description": "Dedicated Inference Cluster",
+                "quantity": 2,
+                "unit_price": 450.0,
+                "amount": 900.0,
+            }
+        ],
+        "subtotal": 900.0,
+        "tax": 90.0,
+        "total": 1005.0,
+    }
+    route = respx.post(GEMINI_ENDPOINT).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {"content": {"parts": [{"text": json.dumps(llm_payload)}]}}
+                ]
+            },
+        )
     )
 
     pdf_bytes = (SAMPLES_DIR / "acme_cloud_invoice_2026.pdf").read_bytes()
@@ -237,10 +302,133 @@ def test_gemini_503_gracefully_falls_back_to_deterministic_hybrid(
         data={"prefer_llm": "true"},
     )
     assert res.status_code == 200
+    assert route.called
+    sent_req = route.calls.last.request
+    assert sent_req.headers.get("x-goog-api-key") == secret_key
+    assert "key=" not in str(sent_req.url)
+
     rec = res.json()["records"][0]
-    assert rec["engine"] == "deterministic-hybrid"
-    assert rec["invoice_number"] == "INV-2026-0841"
-    assert rec["audit"]["math_verified"] is True
+    assert rec["engine"] == "gemini-2.5-flash"
+    assert rec["currency"] == "USD"
+    assert rec["invoice_number"] == "CS-2026-500"
+    assert len(rec["line_items"]) == 1
+    assert rec["audit"]["math_verified"] is False
+    assert abs(rec["audit"]["delta"] - 15.0) < 0.01
+
+
+def test_encrypted_pdf_returns_400_cleanly(client: TestClient) -> None:
+    reader = PdfReader(SAMPLES_DIR / "acme_cloud_invoice_2026.pdf")
+    writer = PdfWriter()
+    for page in reader.pages:
+        writer.add_page(page)
+    writer.encrypt("top-secret-password")
+    buf = io.BytesIO()
+    writer.write(buf)
+
+    res = client.post(
+        "/api/extract",
+        files=[("files", ("locked.pdf", buf.getvalue(), "application/pdf"))],
+    )
+    assert res.status_code == 400
+    assert "encrypted" in res.json()["detail"].lower() or "unreadable" in res.json()["detail"].lower()
+
+
+@pytest.mark.anyio
+async def test_balance_due_parsed_and_missing_total_never_stamped_verified() -> None:
+    balance_due_txt = (
+        "Vendor: Northstar Consulting\n"
+        "Bill To: BrightPath Analytics LLC\n"
+        "Invoice Number: NS-101\n"
+        "Issue Date: 2026-12-01\n"
+        "Due Date: 2026-12-31\n"
+        "Currency: USD\n"
+        "API Audit Sprint 2 $100.00 $200.00\n"
+        "Subtotal: $200.00\n"
+        "Tax (10%): $20.00\n"
+        "Balance Due: $299.00\n"
+    ).encode("utf-8")
+    rec_balance = await extract_invoice(balance_due_txt, "northstar.txt")
+    assert rec_balance.total == 299.0
+    assert rec_balance.audit.math_verified is False
+    assert abs(rec_balance.audit.delta - 79.0) < 0.01
+
+    missing_total_txt = (
+        "Vendor: Mystery Billing Co\n"
+        "Bill To: BrightPath Analytics LLC\n"
+        "Invoice Number: MB-202\n"
+        "Issue Date: 2026-12-01\n"
+        "Due Date: 2026-12-31\n"
+        "Currency: USD\n"
+        "Consulting Retainer 1 $500.00 $500.00\n"
+        "Subtotal: $500.00\n"
+        "Tax: $50.00\n"
+    ).encode("utf-8")
+    rec_missing = await extract_invoice(missing_total_txt, "mystery.txt")
+    assert rec_missing.audit.math_verified is False
+    assert any("total could not be extracted" in w.lower() for w in rec_missing.audit.warnings)
+
+
+def test_exact_002_float_drift_boundary_passes_audit() -> None:
+    audit = build_audit_report(
+        line_items=[LineItem(description="Widget", quantity=1, unit_price=100.04, amount=100.02)],
+        subtotal=100.04,
+        tax=0.0,
+        total=100.04,
+        currency="USD",
+    )
+    assert audit.math_verified is True
+    assert audit.warnings == []
+
+
+def test_control_characters_stripped_and_formula_guard_preserved(client: TestClient) -> None:
+    assert sanitize_cell("\x00=CMD|' /C calc'!A0") == "'=CMD|' /C calc'!A0"
+    assert sanitize_cell("Line\x0cBreak") == "LineBreak"
+
+    record = InvoiceRecord(
+        id="inv_ctrl01",
+        filename="ctrl\x0c.pdf",
+        vendor_name="\x00=CMD|' /C calc'!A0",
+        customer_name="BrightPath\x0bLLC",
+        invoice_number="CTRL-01",
+        issue_date="2026-12-05",
+        due_date="2027-01-05",
+        currency="USD",
+        line_items=[
+            LineItem(description="Item\x0cOne", quantity=1, unit_price=50.0, amount=50.0)
+        ],
+        subtotal=50.0,
+        tax=0.0,
+        total=50.0,
+        confidence=0.95,
+        engine="deterministic-hybrid",
+        audit=AuditReport(
+            math_verified=True,
+            line_items_sum=50.0,
+            expected_total=50.0,
+            delta=0.0,
+            warnings=[],
+        ),
+    )
+
+    xlsx_res = client.post("/api/export/xlsx", json={"records": [record.model_dump()]})
+    assert xlsx_res.status_code == 200
+    wb = load_workbook(io.BytesIO(xlsx_res.content))
+    assert wb["Invoices_Summary"].cell(row=2, column=2).value == "'=CMD|' /C calc'!A0"
+    assert wb["Line_Items"].cell(row=2, column=5).value == "ItemOne"
+
+    csv_res = client.post("/api/export/csv", json={"records": [record.model_dump()]})
+    assert csv_res.status_code == 200
+    assert "'=CMD|' /C calc'!A0" in csv_res.text
+
+
+def test_oversized_upload_returns_400(client: TestClient) -> None:
+    oversized = b"A" * (MAX_FILE_SIZE_BYTES + 1024)
+    res = client.post(
+        "/api/extract",
+        files=[("files", ("huge.txt", oversized, "text/plain"))],
+    )
+    assert res.status_code == 400
+    assert "exceeds maximum" in res.json()["detail"].lower()
 
 
 @pytest.mark.anyio
