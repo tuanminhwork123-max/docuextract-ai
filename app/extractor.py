@@ -175,7 +175,7 @@ def _extract_line_items(text: str) -> list[LineItem]:
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     items: list[LineItem] = []
 
-    money_part = r"(?:(?:USD|EUR|GBP|VND|\$|€|£|₫)\s*)?([0-9][0-9,]*\.[0-9]{2})"
+    money_part = r"((?:USD|EUR|GBP|VND|\$|€|£|₫)\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?|[0-9][0-9,]*\.[0-9]{2})"
     row_pattern = re.compile(
         rf"^(?P<desc>.+?)\s+(?P<qty>\d+(?:\.\d+)?)\s+{money_part}\s+{money_part}$",
         flags=re.IGNORECASE,
@@ -186,7 +186,7 @@ def _extract_line_items(text: str) -> list[LineItem]:
         r"amount\s+due|balance\s+due|total|invoice(?:\s+(?:number|no\.?|#|date))?|"
         r"receipt(?:\s+(?:number|no\.?|#))?|bill\s+to|billed\s+to|vendor|from|"
         r"supplier|issued\s+by|customer|client|issue\s+date|due\s+date|payment\s+due|"
-        r"currency|payment\s+terms|tax\s+id)(?:\s*\([^)]*\))?\s*[:\-]",
+        r"currency|payment\s+terms|tax\s+id)(?:\s*\([^)]*\))?\s*(?::|-\s)",
         flags=re.IGNORECASE,
     )
     table_header_re = re.compile(

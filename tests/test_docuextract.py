@@ -460,6 +460,31 @@ async def test_indented_summary_bom_and_keyword_prefixed_line_items() -> None:
 
 
 @pytest.mark.anyio
+async def test_vnd_whole_numbers_and_hyphenated_keyword_line_items() -> None:
+    vnd_txt = (
+        "Vendor: VietCloud Infrastructure JSC\n"
+        "Bill To: Hanoi AI Labs\n"
+        "Invoice Number: VC-2026-09\n"
+        "Issue Date: 2026-12-15\n"
+        "Due Date: 2027-01-15\n"
+        "Currency: VND\n"
+        "Tax-Exempt Consulting Services 2 ₫500,000 ₫1,000,000\n"
+        "Vendor-Managed Cloud Backup 1 ₫300,000 ₫300,000\n"
+        "Subtotal: ₫1,300,000\n"
+        "VAT (0%): ₫0\n"
+        "Total Due: ₫1,300,000\n"
+    ).encode("utf-8")
+
+    rec = await extract_invoice(vnd_txt, "vietcloud_vnd.txt")
+    assert rec.currency == "VND"
+    assert len(rec.line_items) == 2
+    assert rec.line_items[0].description == "Tax-Exempt Consulting Services"
+    assert rec.line_items[1].description == "Vendor-Managed Cloud Backup"
+    assert rec.total == 1300000.0
+    assert rec.audit.math_verified is True
+
+
+@pytest.mark.anyio
 async def test_plain_text_invoice_extraction_and_csv_helper() -> None:
     raw_txt = (
         "Vendor: Horizon Legal Partners\n"
