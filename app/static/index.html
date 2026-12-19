@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DocuExtract AI — Invoice Extraction &amp; Arithmetic Audit Studio</title>
+  <title>DocuExtract — Invoice &amp; Receipt Extractor</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -22,18 +22,8 @@
           </svg>
         </div>
         <div class="brand-copy">
-          <div class="brand-title-row">
-            <h1>DocuExtract AI</h1>
-            <span class="studio-pill">Accounting Audit Studio</span>
-            <span class="guard-pill" title="CSV &amp; XLSX formula-injection sanitization enabled">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                <path d="m9 12 2 2 4-4"></path>
-              </svg>
-              OWASP Formula-Guard
-            </span>
-          </div>
-          <p class="brand-subtitle">Batch PDF Invoice Extraction · Automated Math Reconciliation · Audit-Ready Export</p>
+          <h1>DocuExtract</h1>
+          <p class="brand-subtitle">Invoice &amp; Receipt Extractor</p>
         </div>
       </div>
 
@@ -44,29 +34,17 @@
             <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
             <path d="M3 3v5h5"></path>
           </svg>
-          <span>Reset Samples</span>
+          <span>Reset Demo</span>
         </button>
 
         <div class="action-divider" aria-hidden="true"></div>
 
-        <div class="export-group" role="group" aria-label="Export batch data">
+        <div class="export-group" role="group" aria-label="Export invoices">
           <button id="btn-export-json" class="btn btn-segmented" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <path d="M10 13a1 1 0 0 0-1 1v1a1 1 0 0 1-1 1 1 1 0 0 1 1 1v1a1 1 0 0 0 1 1"></path>
-              <path d="M14 13a1 1 0 0 1 1 1v1a1 1 0 0 0 1 1 1 1 0 0 0-1 1v1a1 1 0 0 1-1 1"></path>
-            </svg>
-            <span>.json</span>
+            <span>JSON</span>
           </button>
           <button id="btn-export-csv" class="btn btn-segmented" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="8" y1="13" x2="16" y2="13"></line>
-              <line x1="8" y1="17" x2="16" y2="17"></line>
-            </svg>
-            <span>.csv</span>
+            <span>CSV</span>
           </button>
           <button id="btn-export-xlsx" class="btn btn-segmented btn-xlsx" type="button">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -77,7 +55,7 @@
               <path d="M14 13h2"></path>
               <path d="M14 17h2"></path>
             </svg>
-            <span>.xlsx</span>
+            <span>Export Excel</span>
           </button>
         </div>
 
@@ -87,7 +65,7 @@
             <polyline points="17 8 12 3 7 8"></polyline>
             <line x1="12" y1="3" x2="12" y2="15"></line>
           </svg>
-          <span>Upload PDFs</span>
+          <span>Upload Invoices</span>
         </button>
       </div>
     </div>
@@ -96,11 +74,11 @@
   <main id="main-content" class="container" tabindex="-1">
     <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite"></div>
 
-    <!-- 4-Card Bento KPI Strip -->
-    <section class="kpi-grid" aria-label="Batch Summary Metrics">
+    <!-- 4 KPI Summary Cards -->
+    <section class="kpi-grid" aria-label="Invoice Summary">
       <article class="kpi-card">
         <div class="kpi-top">
-          <span class="kpi-label">Documents Processed</span>
+          <span class="kpi-label">Invoices</span>
           <span class="kpi-icon-tile kpi-icon-primary" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -112,14 +90,13 @@
         </div>
         <div class="kpi-value mono" id="kpi-total-docs">—</div>
         <div class="kpi-footer">
-          <span class="kpi-meta" id="kpi-line-items">Loading batch…</span>
-          <div class="currency-pills" id="kpi-currencies" aria-label="Detected currencies"></div>
+          <span class="kpi-meta" id="kpi-line-items">Loading…</span>
         </div>
       </article>
 
       <article class="kpi-card kpi-card-verified">
         <div class="kpi-top">
-          <span class="kpi-label">Math Verified</span>
+          <span class="kpi-label">Verified</span>
           <span class="kpi-icon-tile kpi-icon-verified" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
@@ -127,19 +104,19 @@
             </svg>
           </span>
         </div>
-        <div class="kpi-value-row">
-          <div class="kpi-value mono text-verified" id="kpi-verified">—</div>
-          <span class="kpi-rate-chip mono" id="kpi-verified-rate">—</span>
-        </div>
-        <div class="ratio-bar" id="kpi-verified-bar" role="img" aria-label="Verification ratio">
-          <span class="ratio-seg ratio-seg-verified" id="kpi-bar-verified" style="width: 0%"></span>
-          <span class="ratio-seg ratio-seg-discrepancy" id="kpi-bar-flagged" style="width: 0%"></span>
+        <div class="kpi-value mono text-verified" id="kpi-verified">—</div>
+        <div class="kpi-progress-foot">
+          <div class="ratio-bar" id="kpi-verified-bar" role="img" aria-label="Verified invoices ratio">
+            <span class="ratio-seg ratio-seg-verified" id="kpi-bar-verified" style="width: 0%"></span>
+            <span class="ratio-seg ratio-seg-discrepancy" id="kpi-bar-flagged" style="width: 0%"></span>
+          </div>
+          <span class="kpi-meta" id="kpi-verified-sub">Totals match</span>
         </div>
       </article>
 
       <article class="kpi-card kpi-card-discrepancy">
         <div class="kpi-top">
-          <span class="kpi-label">Discrepancies Flagged</span>
+          <span class="kpi-label">Needs Review</span>
           <span class="kpi-icon-tile kpi-icon-discrepancy" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path>
@@ -150,40 +127,34 @@
         </div>
         <div class="kpi-value mono text-discrepancy" id="kpi-discrepancies">—</div>
         <div class="kpi-footer">
-          <span class="variance-callout mono" id="kpi-delta-summary">Automated audit checks</span>
+          <span class="variance-callout" id="kpi-delta-summary">Checking totals…</span>
         </div>
       </article>
 
       <article class="kpi-card">
         <div class="kpi-top">
-          <span class="kpi-label">Total Batch Value (USD Eq.)</span>
+          <span class="kpi-label">Total Amount</span>
           <span class="kpi-icon-tile kpi-icon-slate" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path>
-              <path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path>
-              <path d="M7 21h10"></path>
-              <path d="M12 3v18"></path>
-              <path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"></path>
+              <line x1="12" y1="2" x2="12" y2="22"></line>
+              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
             </svg>
           </span>
         </div>
         <div class="kpi-value mono" id="kpi-total-value">—</div>
         <div class="kpi-footer">
-          <span class="kpi-meta">FX-normalized multi-currency volume</span>
+          <span class="kpi-meta">Converted to USD</span>
         </div>
       </article>
     </section>
 
     <!-- Main Split Workspace -->
     <section class="workspace-grid">
-      <!-- Left: Batch Queue + Upload Dropzone -->
+      <!-- Left: Invoices List + Upload Dropzone -->
       <div class="panel queue-panel">
         <div class="panel-header">
-          <div class="panel-heading">
-            <h2>Invoice Batch Queue</h2>
-            <p class="panel-desc">Select an invoice to inspect structured line items and arithmetic reconciliation.</p>
-          </div>
-          <div class="filter-group" role="tablist" aria-label="Filter invoices by audit status">
+          <h2>Invoices</h2>
+          <div class="filter-group" role="tablist" aria-label="Filter invoices by status">
             <button class="filter-pill active" data-filter="all" type="button" role="tab" aria-selected="true">
               All <span class="pill-count mono" id="count-all">0</span>
             </button>
@@ -191,12 +162,12 @@
               Verified <span class="pill-count mono" id="count-verified">0</span>
             </button>
             <button class="filter-pill" data-filter="discrepancy" type="button" role="tab" aria-selected="false">
-              Flagged <span class="pill-count mono" id="count-discrepancy">0</span>
+              Needs Review <span class="pill-count mono" id="count-discrepancy">0</span>
             </button>
           </div>
         </div>
 
-        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop PDF or TXT invoices here or click to upload">
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drop PDF or text invoices here, or browse">
           <div class="dropzone-left">
             <span class="dropzone-icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -207,14 +178,9 @@
             </span>
             <div class="dropzone-copy">
               <div class="dropzone-title">
-                <strong>Drop PDF / TXT invoices</strong> or click to browse
+                <strong>Drop PDF or text invoices here</strong>, or browse
               </div>
-              <div class="dropzone-specs">
-                <span class="spec-chip mono">PDF</span>
-                <span class="spec-chip mono">TXT</span>
-                <span class="spec-chip mono">≤ 10 MB</span>
-                <span class="dropzone-hint-inline">Appends to current batch</span>
-              </div>
+              <div class="dropzone-sub">Up to 10 MB per file</div>
             </div>
           </div>
 
@@ -223,7 +189,7 @@
             <span class="switch-track" aria-hidden="true">
               <span class="switch-thumb"></span>
             </span>
-            <span class="switch-label">Gemini 2.5 Flash</span>
+            <span class="switch-label">AI Mode</span>
           </label>
         </div>
 
@@ -231,11 +197,11 @@
           <table class="data-table ledger-table">
             <thead>
               <tr>
-                <th>Invoice / File</th>
+                <th>Invoice</th>
                 <th>Vendor</th>
-                <th>Issued</th>
+                <th>Date</th>
                 <th class="num">Total</th>
-                <th class="center">Audit Status</th>
+                <th class="center">Status</th>
               </tr>
             </thead>
             <tbody id="invoice-table-body">
@@ -243,48 +209,22 @@
             </tbody>
           </table>
         </div>
-
-        <div class="panel-footer">
-          <span class="engine-note">
-            <span class="dot-live" aria-hidden="true"></span>
-            <span>Deterministic Hybrid + Accounting Audit</span>
-          </span>
-          <span class="security-note">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              <path d="m9 12 2 2 4-4"></path>
-            </svg>
-            <span>Formula-Injection Guard Active</span>
-          </span>
-        </div>
       </div>
 
-      <!-- Right: Executive Financial Audit Voucher Inspector -->
+      <!-- Right: Selected Invoice Detail -->
       <div class="panel inspector-panel" id="inspector-panel">
         <div id="inspector-accent-bar" class="inspector-accent-bar" aria-hidden="true"></div>
 
         <div class="inspector-header">
           <div class="inspector-title-block">
-            <div class="inspector-kicker">Audit Voucher Inspector</div>
             <h2 id="detail-vendor">—</h2>
             <div class="inspector-sub">
-              <span class="mono invoice-id-chip" id="detail-invoice-no">—</span>
+              <span>Invoice #<span class="mono" id="detail-invoice-no">—</span></span>
               <span class="sep" aria-hidden="true">·</span>
               <span class="filename-text" id="detail-filename">—</span>
             </div>
           </div>
-          <div class="inspector-badges">
-            <span id="detail-status-badge" class="badge">—</span>
-            <div class="confidence-meter" aria-label="Extraction confidence">
-              <div class="confidence-meter-row">
-                <span class="confidence-label">Confidence</span>
-                <span id="detail-confidence-value" class="mono confidence-value">—</span>
-              </div>
-              <div class="confidence-track" aria-hidden="true">
-                <span id="detail-confidence-bar" class="confidence-fill" style="width: 0%"></span>
-              </div>
-            </div>
-          </div>
+          <span id="detail-status-badge" class="badge">—</span>
         </div>
 
         <div class="meta-strip">
@@ -293,7 +233,7 @@
             <span class="meta-val" id="detail-customer">—</span>
           </div>
           <div class="meta-item">
-            <span class="meta-label">Issue Date</span>
+            <span class="meta-label">Invoice Date</span>
             <span class="meta-val mono" id="detail-issue-date">—</span>
           </div>
           <div class="meta-item">
@@ -301,61 +241,26 @@
             <span class="meta-val mono" id="detail-due-date">—</span>
           </div>
           <div class="meta-item">
-            <span class="meta-label">Currency / Engine</span>
-            <span class="meta-val mono" id="detail-currency-engine">—</span>
+            <span class="meta-label">Currency</span>
+            <span class="meta-val mono" id="detail-currency">—</span>
           </div>
         </div>
 
-        <!-- 3-Step Arithmetic Reconciliation Card -->
+        <!-- Plain-English Math Check Banner -->
         <div id="audit-box" class="audit-box">
-          <div class="audit-box-header">
-            <div class="audit-title-wrap">
-              <span id="audit-icon" class="audit-icon" aria-hidden="true"></span>
-              <div>
-                <div class="audit-title" id="audit-title">Arithmetic Verification</div>
-                <div class="audit-subtitle" id="audit-subtitle">Comparing line-item sum + tax against printed invoice total</div>
-              </div>
-            </div>
-            <div class="audit-delta-pill mono" id="audit-delta-pill">Δ $0.00</div>
-          </div>
-
-          <div class="audit-flow">
-            <div class="audit-step">
-              <span class="audit-step-label">1. Line Items Sum</span>
-              <strong class="mono audit-step-val" id="audit-lines-sum">—</strong>
-            </div>
-
-            <div class="audit-arrow" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-                <polyline points="12 5 19 12 12 19"></polyline>
-              </svg>
-            </div>
-
-            <div class="audit-step">
-              <span class="audit-step-label">2. Expected (Sub + Tax)</span>
-              <strong class="mono audit-step-val" id="audit-expected-total">—</strong>
-            </div>
-
-            <div class="audit-arrow" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-                <polyline points="12 5 19 12 12 19"></polyline>
-              </svg>
-            </div>
-
-            <div class="audit-step audit-step-printed">
-              <span class="audit-step-label">3. Printed Total</span>
-              <strong class="mono audit-step-val" id="audit-printed-total">—</strong>
+          <div class="audit-banner-row">
+            <span id="audit-icon" class="audit-icon" aria-hidden="true"></span>
+            <div class="audit-copy">
+              <div class="audit-title" id="audit-title"></div>
+              <p class="audit-message" id="audit-message">Checking invoice totals…</p>
             </div>
           </div>
-
           <ul id="audit-warnings" class="audit-warnings"></ul>
         </div>
 
         <!-- Line Items Table -->
         <div class="section-label-row">
-          <h3>Extracted Line Items</h3>
+          <h3>Line Items</h3>
           <span class="count-chip mono" id="detail-line-count">0 items</span>
         </div>
 
@@ -373,7 +278,7 @@
           </table>
         </div>
 
-        <!-- Receipt Financial Summary -->
+        <!-- Receipt Summary -->
         <div class="totals-bar">
           <div class="totals-card">
             <div class="totals-row">
@@ -381,11 +286,11 @@
               <span class="mono" id="detail-subtotal">—</span>
             </div>
             <div class="totals-row">
-              <span>Tax / VAT</span>
+              <span>Tax</span>
               <span class="mono" id="detail-tax">—</span>
             </div>
             <div class="totals-row totals-grand">
-              <span>Printed Invoice Total</span>
+              <span>Invoice Total</span>
               <span class="mono" id="detail-total">—</span>
             </div>
           </div>
