@@ -534,3 +534,21 @@ async def test_plain_text_invoice_extraction_and_csv_helper() -> None:
     csv_output = export_invoices_csv([record])
     assert "HLP-2026-77" in csv_output
     assert "VERIFIED" in csv_output
+
+
+def test_frontend_dropzone_a11y_and_audit_tolerance_invariants(client: TestClient) -> None:
+    html_res = client.get("/")
+    assert html_res.status_code == 200
+    html = html_res.text
+    assert '<div id="dropzone" class="dropzone">' in html
+    assert '<button type="button" id="dropzone-trigger" class="dropzone-left">' in html
+    assert 'onclick="event.stopPropagation()"' not in html
+    assert 'id="prefer-llm" class="switch-input" role="switch"' in html
+
+    js_res = client.get("/static/app.js")
+    assert js_res.status_code == 200
+    js = js_res.text
+    assert "const AUDIT_TOLERANCE = 0.02;" in js
+    assert 'aria-current="true"' in js
+    assert "<tr " not in js or 'aria-selected="' not in js.split("function renderTable()")[1].split("function renderInspector()")[0]
+    assert "if (await loadSamples({ resetFilter: true }))" in js

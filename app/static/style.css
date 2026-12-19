@@ -586,8 +586,6 @@ h1, h2, h3 {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  cursor: pointer;
-  touch-action: manipulation;
   transition: border-color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -605,7 +603,17 @@ h1, h2, h3 {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex: 1 1 auto;
   min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 .dropzone-icon {
@@ -622,16 +630,19 @@ h1, h2, h3 {
 }
 
 .dropzone-copy {
+  display: block;
   min-width: 0;
 }
 
 .dropzone-title {
+  display: block;
   font-size: 13.5px;
   color: var(--color-foreground);
   line-height: 1.35;
 }
 
 .dropzone-sub {
+  display: block;
   margin-top: 2px;
   font-size: 12px;
   color: var(--color-muted-foreground);
@@ -1191,6 +1202,10 @@ h1, h2, h3 {
     margin: 14px 16px;
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .dropzone-left {
+    width: 100%;
   }
 
   .meta-strip {

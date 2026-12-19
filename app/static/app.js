@@ -19,6 +19,8 @@
     VND: 0.00004,
   };
 
+  const AUDIT_TOLERANCE = 0.02;
+
   const ICONS = {
     checkCircleSm:
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>',
@@ -34,6 +36,7 @@
     statusBanner: document.getElementById("status-banner"),
     fileInput: document.getElementById("file-input"),
     dropzone: document.getElementById("dropzone"),
+    dropzoneTrigger: document.getElementById("dropzone-trigger"),
     preferLlm: document.getElementById("prefer-llm"),
     btnUpload: document.getElementById("btn-upload"),
     btnResetDemo: document.getElementById("btn-reset-demo"),
@@ -93,7 +96,7 @@
 
   function formatSignedAmount(delta, currency = "USD") {
     const num = Number(delta) || 0;
-    if (Math.abs(num) < 0.005) {
+    if (Math.abs(num) <= AUDIT_TOLERANCE) {
       return "Review";
     }
     const sign = num > 0 ? "+" : "-";
@@ -146,10 +149,13 @@
       (acc, r) => acc + r.total * (FX_TO_USD[r.currency] || 1.0),
       0
     );
-    const totalVarianceUsd = state.records.reduce(
-      (acc, r) => acc + r.audit.delta * (FX_TO_USD[r.currency] || 1.0),
-      0
-    );
+    const totalVarianceUsd = state.records.reduce((acc, r) => {
+      const delta = Number(r.audit.delta) || 0;
+      if (r.audit.math_verified || Math.abs(delta) <= AUDIT_TOLERANCE) {
+        return acc;
+      }
+      return acc + delta * (FX_TO_USD[r.currency] || 1.0);
+    }, 0);
 
     if (el.kpiTotalDocs) el.kpiTotalDocs.textContent = `${totalDocs}`;
     if (el.kpiLineItems) {
@@ -175,9 +181,9 @@
     if (el.kpiDeltaSummary) {
       if (discrepancies > 0) {
         let label = "Totals need review";
-        if (totalVarianceUsd > 0.005) {
+        if (totalVarianceUsd > AUDIT_TOLERANCE) {
           label = `+${formatMoney(totalVarianceUsd, "USD")} overcharged`;
-        } else if (totalVarianceUsd < -0.005) {
+        } else if (totalVarianceUsd < -AUDIT_TOLERANCE) {
           label = `-${formatMoney(Math.abs(totalVarianceUsd), "USD")} undercharged`;
         }
         el.kpiDeltaSummary.className = "variance-callout has-variance";
@@ -242,9 +248,9 @@
             )}</span></span>`;
 
         return `
-          <tr data-id="${escapeHtml(rec.id)}" class="${rowClasses}" tabindex="0" aria-selected="${
-            isSelected ? "true" : "false"
-          }">
+          <tr data-id="${escapeHtml(rec.id)}" class="${rowClasses}" tabindex="0"${
+            isSelected ? ' aria-current="true"' : ""
+          }>
             <td class="nowrap">
               <div class="inv-primary mono">${escapeHtml(rec.invoice_number)}</div>
             </td>
@@ -326,15 +332,15 @@
     } else {
       const delta = Number(rec.audit.delta) || 0;
       let titleText = "Totals need review";
-      if (delta > 0.02) {
+      if (delta > AUDIT_TOLERANCE) {
         titleText = `Overcharged by ${formatMoney(delta, rec.currency)}`;
-      } else if (delta < -0.02) {
+      } else if (delta < -AUDIT_TOLERANCE) {
         titleText = `Undercharged by ${formatMoney(Math.abs(delta), rec.currency)}`;
       }
       if (el.auditTitle) el.auditTitle.textContent = titleText;
 
       if (el.auditMessage) {
-        if (Math.abs(delta) > 0.02) {
+        if (Math.abs(delta) > AUDIT_TOLERANCE) {
           el.auditMessage.textContent = `Items (${formatMoney(
             rec.subtotal,
             rec.currency
@@ -392,7 +398,7 @@
     renderInspector();
   }
 
-  async function loadSamples() {
+  async function loadSamples({ resetFilter = false } = {}) {
     setButtonBusy(el.btnResetDemo, true);
     try {
       const res = await fetch("/api/samples");
@@ -408,9 +414,12 @@
       // Default-select the flagged invoice so the review alert is immediately visible
       const flagged = state.records.find((r) => !r.audit.math_verified);
       state.selectedId = flagged ? flagged.id : state.records[0]?.id || null;
+      if (resetFilter) setFilterTab("all");
       renderAll();
+      return true;
     } catch (err) {
       showStatus(err.message || "Could not load sample invoices.", "error");
+      return false;
     } finally {
       setButtonBusy(el.btnResetDemo, false);
     }
@@ -522,15 +531,10 @@
   if (el.btnUpload && el.fileInput) {
     el.btnUpload.addEventListener("click", () => el.fileInput.click());
   }
-  if (el.dropzone && el.fileInput) {
-    el.dropzone.addEventListener("click", () => el.fileInput.click());
-    el.dropzone.addEventListener("keydown", (e) => {
-      if (e.target !== el.dropzone) return;
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        el.fileInput.click();
-      }
-    });
+  if (el.dropzoneTrigger && el.fileInput) {
+    el.dropzoneTrigger.addEventListener("click", () => el.fileInput.click());
+  }
+  if (el.dropzone) {
     ["dragenter", "dragover"].forEach((evt) => {
       el.dropzone.addEventListener(evt, (e) => {
         e.preventDefault();
@@ -551,9 +555,13 @@
 
   if (el.btnResetDemo) {
     el.btnResetDemo.addEventListener("click", async () => {
-      setFilterTab("all");
-      await loadSamples();
-      showStatus("Reloaded the 3 sample invoices.", "success");
+      if (await loadSamples({ resetFilter: true })) {
+        const count = state.records.length;
+        showStatus(
+          `Reloaded ${count} sample invoice${count === 1 ? "" : "s"}.`,
+          "success"
+        );
+      }
     });
   }
 
